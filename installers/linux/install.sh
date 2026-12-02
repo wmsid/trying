@@ -15,7 +15,8 @@
 #   --proxy-user <user>          login (required for a new proxy; optional on update = keep current)
 #   --proxy-password-file <f>    password (min 8 chars); or env PROXY_PASSWORD
 #   Without --proxy/--no-proxy: an installed proxy is updated (keeping port and login); otherwise, when run
-#   in a terminal, you are asked (default: No); when not in a terminal, the proxy is left out.
+#   at a keyboard (stdin is a terminal) you are asked (default: No); otherwise, e.g. under `curl ... | sudo bash`,
+#   nothing is asked and the proxy is left out (sudo may not pass keystrokes through a pipe, so asking could hang).
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 cd "$(dirname "$0")"
@@ -48,11 +49,13 @@ UPDATE=0
 if [ -f "$CONF_DIR/default.json" ] || [ -f "/etc/$BRAND_NAME/config.json" ]; then UPDATE=1; fi
 P_INSTALLED=0; [ -x "$PBIN" ] && P_INSTALLED=1
 
-# terminal for questions (works under `curl ... | sudo bash` too); none = non-interactive defaults
-TTY=0; if { exec 3</dev/tty; } 2>/dev/null; then TTY=1; fi
-ask() { # ask <prompt> <default>  -> REPLY
+# Questions only when run at a keyboard (stdin is a terminal). Under `curl ... | sudo bash` stdin is the pipe, and
+# sudo (use_pty, the default on recent Ubuntu) may not pass keystrokes on to /dev/tty, so a question would just
+# wait: there, nothing is asked and the defaults apply.
+TTY=0; if [ -t 0 ] && { exec 3</dev/tty; } 2>/dev/null; then TTY=1; fi
+ask() { # ask <prompt> <default>  -> REPLY  (default after 60 s without an answer)
   local a=""; printf '%s' "$1" >&2
-  read -r -t 120 -u 3 a || a=""
+  read -r -t 60 -u 3 a || { a=""; echo >&2; }
   REPLY="${a:-$2}"
 }
 
@@ -62,7 +65,13 @@ if [ -z "$PROXY" ]; then
   elif [ "$TTY" = 1 ] && [ -x "$NEWP" ]; then
     ask "Also install $BRAND_DISPLAY Proxy (HTTP/HTTPS proxy on this machine's VPN IP)? [y/N] " n
     case "$REPLY" in [yY]*) PROXY=1 ;; *) PROXY=0 ;; esac
-  else PROXY=0; fi
+  else
+    PROXY=0
+    if [ -x "$NEWP" ]; then
+      echo "Note: $BRAND_DISPLAY Proxy not installed. To add it, run the same command with" >&2
+      echo "      --proxy --proxy-user <user> --proxy-password-file <file>   (or download the script and run it with sudo bash)." >&2
+    fi
+  fi
 fi
 
 if [ "$PROXY" = 1 ]; then
@@ -124,6 +133,7 @@ fi
 mkdir -p /usr/local/bin
 install -m 755 "./$BRAND_NAME" "$BIN"
 [ "$(uname -s)" != Darwin ] || xattr -d com.apple.quarantine "$BIN" 2>/dev/null || true
+"$BIN" service uninstall >/dev/null 2>&1 || true   # leftover registration from a half-removed install
 "$BIN" service install
 "$BIN" service start
 
@@ -135,6 +145,7 @@ fi
 if [ "$PROXY" = 1 ]; then
   install -m 755 "$NEWP" "$PBIN"
   [ "$(uname -s)" != Darwin ] || xattr -d com.apple.quarantine "$PBIN" 2>/dev/null || true
+  "$PBIN" service uninstall >/dev/null 2>&1 || true
   "$PBIN" set-port "$P_PORT" --no-check >/dev/null
   if [ "${NEED_AUTH:-0}" = 1 ]; then printf '%s\n' "$P_PASS" | "$PBIN" set-auth "$P_USER" --password-stdin >/dev/null; fi
   "$PBIN" service install >/dev/null

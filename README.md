@@ -65,7 +65,8 @@ The script detects the CPU, downloads the matching build and checks its checksum
 ```bash
 curl -fsSL https://github.com/wmsid/trying/raw/main/bin/slbzt_linux_setup.sh | sudo bash -s -- <SETUP_KEY>
 ```
-When run in a terminal, the script asks whether to also install SLBZT Proxy (default: No).
+This installs the VPN client only and asks no questions. To add SLBZT Proxy, see
+[Optional proxy](#optional-slbzt-proxy).
 
 **Check:**
 ```bash
@@ -97,7 +98,7 @@ downloads the matching build and checks its checksum. Run these in **Terminal**;
 ```bash
 curl -fsSL https://github.com/wmsid/trying/raw/main/bin/slbzt_macos_setup.sh | sudo bash -s -- <SETUP_KEY>
 ```
-The script asks whether to also install SLBZT Proxy (default: No). Files downloaded this way are not blocked by
+This installs the VPN client only and asks no questions. Files downloaded this way are not blocked by
 Gatekeeper, even though they are not signed.
 
 **Check:**
@@ -123,8 +124,17 @@ example to reach a service that only accepts certain IP addresses. It is **not i
 **Choose it during installation:**
 - **Windows:** tick **SLBZT Proxy** on the Components page, then enter the port, username and password.
   Silently, add `/PROXY=1 /PROXYPORT=3128 /PROXYUSER=<user> /PROXYPASS=<password>` to the setup command.
-- **Linux / macOS:** answer **y** when asked, then enter the port, username and password. Without prompts (for
-  example over SSH automation), put the password in a file and run (use `slbzt_macos_setup.sh` on a Mac):
+- **Linux / macOS, with questions:** download the script first and run it from the file (use
+  `slbzt_macos_setup.sh` on a Mac). Answer **y**, then enter the port, username and password:
+  ```bash
+  curl -fsSLO https://github.com/wmsid/trying/raw/main/bin/slbzt_linux_setup.sh
+  ```
+  ```bash
+  sudo bash slbzt_linux_setup.sh <SETUP_KEY>
+  ```
+  The piped `curl ... | sudo bash` form never asks questions: on recent Ubuntu, `sudo` does not pass your
+  keystrokes through a pipe, so a question would just wait.
+- **Linux / macOS, without questions** (for example over SSH automation): put the password in a file and run:
   ```bash
   curl -fsSL https://github.com/wmsid/trying/raw/main/bin/slbzt_linux_setup.sh | sudo bash -s -- <SETUP_KEY> --proxy --proxy-port 3128 --proxy-user <user> --proxy-password-file /path/to/password.txt
   ```

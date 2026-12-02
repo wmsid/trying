@@ -62,8 +62,6 @@ Var KeyBox
 Var SetupKey
 Var MgmtUrl
 Var FinishMsg
-Var FinishBtn
-Var Countdown
 Var ResultBox
 Var CopyBtn
 Var Connected
@@ -244,7 +242,7 @@ Function FinishShow
       SetCtlColors $0 "" transparent
       nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${ES_AUTOHSCROLL}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 120u 107u 140u 13u "$IpAddr"
       Pop $IpBox
-      ${NSD_CreateLabel} 120u 128u 195u 26u "Press Copy to copy the DNS name, or select any text above. Finish becomes available shortly."
+      ${NSD_CreateLabel} 120u 128u 195u 26u "Press Copy to copy the DNS name, or select any text above."
       Pop $0
       SetCtlColors $0 "" transparent
       ${If} $PMsg != ""
@@ -257,12 +255,6 @@ Function FinishShow
       nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 120u 45u 195u 110u "$FinishMsg"
       Pop $ResultBox
     ${EndIf}
-    ; keep Finish disabled for 10 s so the result is not clicked past; the window X still closes setup
-    GetDlgItem $FinishBtn $HWNDPARENT 1
-    EnableWindow $FinishBtn 0
-    StrCpy $Countdown 10
-    SendMessage $FinishBtn ${WM_SETTEXT} 0 "STR:Finish ($Countdown)"
-    ${NSD_CreateTimer} CountdownTick 1000
   ${EndIf}
 FunctionEnd
 
@@ -271,17 +263,6 @@ Function CopyResult
   SendMessage $DnsBox ${EM_SETSEL} 0 -1
   SendMessage $DnsBox ${WM_COPY} 0 0
   SendMessage $CopyBtn ${WM_SETTEXT} 0 "STR:Copied"
-FunctionEnd
-
-Function CountdownTick
-  IntOp $Countdown $Countdown - 1
-  ${If} $Countdown <= 0
-    ${NSD_KillTimer} CountdownTick
-    EnableWindow $FinishBtn 1
-    SendMessage $FinishBtn ${WM_SETTEXT} 0 "STR:Finish"
-  ${Else}
-    SendMessage $FinishBtn ${WM_SETTEXT} 0 "STR:Finish ($Countdown)"
-  ${EndIf}
 FunctionEnd
 
 ; Deletes only sub-keys whose name starts with "<DISPLAY>-" (the client's own NRPT rules), in case
